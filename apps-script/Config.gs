@@ -60,6 +60,15 @@ const CARTABIANCA_WINDOWS = [
 //    GEMINI_API_KEY       aistudio.google.com/apikey
 //    PUSHOVER_TOKEN       API Token dell'Application Pushover
 //    PUSHOVER_USER        User Key Pushover
+//    AGENT_API_TOKEN      DEDICATED token for the MCP endpoint (external
+//                         agents: Claude, Gemini). Least-privilege, distinct
+//                         from the master. Generate it with: openssl rand -hex 32.
+//                         See McpServer.gs and docs/*/mcp-agent.md.
+
+// MCP protocol version announced in the initialize handshake.
+const MCP_PROTOCOL_VERSION = '2025-03-26';
+const MCP_SERVER_NAME = 'vapi-voice-gateway';
+const MCP_SERVER_VERSION = '1.0.0';
 //
 //  secret('CHIAVE') legge a runtime; getProperties() legge tutto in una
 //  chiamata sola e resta in cache per l'esecuzione.

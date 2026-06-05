@@ -89,6 +89,21 @@ Script:
 | `WhitelistSync.gs` | Sync notturno dei Google Contacts in una whitelist locale. |
 | `LiveCall.html` | Pagina di monitoraggio live della chiamata (servita dal gateway). |
 | `OutboundConsole.html` | Console web per comporre e lanciare le chiamate in uscita. |
+| `McpServer.gs` | Server MCP (ospitato sullo stesso Apps Script) che espone le chiamate in uscita ad agenti AI esterni. |
+
+## Accesso per agenti (MCP)
+
+Lo stesso gateway espone le chiamate in uscita ad agenti AI esterni (Claude,
+Gemini) tramite un **server MCP** ospitato sullo stesso Apps Script — nessun
+processo locale da avviare. Un agente può fare e gestire chiamate per tuo conto
+dentro flussi più ampi (es. organizzare un viaggio chiamando gli alberghi),
+sempre su tua autorizzazione. L'auth è un **token dedicato a privilegi minimi**
+(`AGENT_API_TOKEN`), separato dal master e limitato alle sole tool di chiamata.
+Setup completo e config client (connector Claude + Gemini CLI):
+**[docs/it/mcp-agent.md](docs/it/mcp-agent.md)**.
+
+Una skill di orchestrazione per Cowork è in
+[`clients/cowork-skill/voice-call`](clients/cowork-skill/voice-call).
 
 ## Modello di autenticazione
 

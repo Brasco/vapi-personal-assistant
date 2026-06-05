@@ -85,6 +85,20 @@ All code lives in [`apps-script/`](apps-script/) — one Apps Script project:
 | `WhitelistSync.gs` | Nightly sync of Google Contacts into a local whitelist. |
 | `LiveCall.html` | Live call monitoring page (served by the gateway). |
 | `OutboundConsole.html` | Web console to compose and launch outbound calls. |
+| `McpServer.gs` | MCP server (hosted on the same Apps Script) exposing outbound calling to external AI agents. |
+
+## Agent access (MCP)
+
+The same gateway exposes outbound calling to external AI agents (Claude, Gemini)
+through an **MCP server** hosted on the very same Apps Script — no local process
+to run. An agent can place and steer calls on your behalf inside larger flows
+(e.g. planning a trip and phoning hotels), always with your authorization. Auth
+is a **dedicated, least-privilege token** (`AGENT_API_TOKEN`) separate from the
+master, scoped to the call tools only. Full setup and client config (Claude
+connector + Gemini CLI): **[docs/en/mcp-agent.md](docs/en/mcp-agent.md)**.
+
+A Cowork orchestration skill lives in
+[`clients/cowork-skill/voice-call`](clients/cowork-skill/voice-call).
 
 ## Authentication model
 

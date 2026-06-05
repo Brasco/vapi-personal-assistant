@@ -16,6 +16,12 @@ const MACHINE_ACTIONS = ['check_availability', 'book_appointment', 'get_secretar
 const PAGE_ACTIONS    = ['live_view', 'outbound_console'];
 const AJAX_ACTIONS    = ['get_monitor', 'get_transcript', 'send_say', 'send_background',
                          'hangup', 'gemini_chat', 'start_outbound_call'];
+// AGENT: MCP endpoint for external agents (Claude, Gemini, ...). Auth with a
+// DEDICATED, least-privilege token (AGENT_API_TOKEN), distinct from the master:
+// it enables ONLY the call tools exposed over MCP, not the Vapi webhooks nor the
+// calendar. Apps Script does not expose HTTP headers to Web Apps, so the token
+// travels in the query string (?token=...). See McpServer.gs.
+const AGENT_ACTIONS   = ['mcp'];
 
 // Token UI a vita breve: generato al caricamento di una pagina, iniettato
 // server-side nel template, validato sulle action AJAX. Non e' mai in un
@@ -64,6 +70,11 @@ function handleRequest(e, method) {
       if (params.token !== secret('VAPI_GATEWAY_TOKEN')) {
         return jsonOut({ error: 'unauthorized' }, 401);
       }
+    } else if (AGENT_ACTIONS.indexOf(action) >= 0) {
+      // MCP endpoint for external agents: dedicated, least-privilege token
+      if (params.token !== secret('AGENT_API_TOKEN')) {
+        return jsonOut({ error: 'unauthorized' }, 401);
+      }
     } else {
       return jsonOut({ error: 'unknown_action', action: action }, 404);
     }
@@ -85,6 +96,7 @@ function handleRequest(e, method) {
       case 'hangup':              return sendHangup(params, body);
       case 'gemini_chat':         return geminiChat(params, body);
       case 'start_outbound_call': return startOutboundCall(params, body);
+      case 'mcp':                 return handleMcp(params, body);
       default:                    return jsonOut({ error: 'unknown_action' }, 404);
     }
   } catch (err) {
