@@ -19,3 +19,6 @@ node_modules/
 *.local
 secrets.*
 config.local.*
+
+# Moduli locali con dati personali: restano fuori dal repo.
+apps-script/Farmaci.gs
