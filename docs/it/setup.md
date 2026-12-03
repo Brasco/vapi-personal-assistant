@@ -242,7 +242,9 @@ qui sotto usa un unico deployment "Anyone".
 Lancia una volta `installRecapTriggers` dall'editor: crea i sei trigger
 giornalieri (notte 03:00, mattino 06:00, giorno 10/14/18/21 — si cambiano in
 cima a `Recap.gs` incrementando `RECAP_SCHEDULE_VERSION`). Imposta il fuso
-orario del progetto (Project Settings). I
+orario del progetto (Project Settings). Facoltativo: la Script Property
+`HOME_ADDRESS` fa dire al recap del mattino a che ora uscire per il primo
+appuntamento (`previewTravel` e `previewAvailability` mostrano cosa calcolerebbe). I
 recap usano la chiave Gemini e le credenziali Pushover già nelle Script
 Properties.
 

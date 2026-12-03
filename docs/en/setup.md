@@ -240,7 +240,9 @@ code — but it's why the setup below uses a single "Anyone" deployment.
 Run `installRecapTriggers` once from the editor: it creates the six daily
 triggers (night 03:00, morning 06:00, daytime 10/14/18/21 — change them at the
 top of `Recap.gs` and bump `RECAP_SCHEDULE_VERSION`). Set the project time zone
-(Project Settings) to your zone.
+(Project Settings) to your zone. Optional: add a `HOME_ADDRESS` Script Property
+so the morning recap tells you when to leave for your first appointment
+(`previewTravel` and `previewAvailability` show what the recap would compute).
 The recaps use the Gemini key and Pushover credentials already in Script
 Properties.
 

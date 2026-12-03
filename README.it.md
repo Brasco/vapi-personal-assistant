@@ -29,6 +29,12 @@ di risposta durante il giorno, recap di agenda ed email al mattino.
   standardizzabili. Email + push arrivano solo se un run ha preparato delle
   bozze, più il recap del mattino (06:00) con l'agenda del giorno e le email
   della notte. Il run delle 03:00 è silenzioso e confluisce nel recap del mattino.
+  Contano anche le email lette ma senza risposta. Le bozze vedono il thread
+  intero, come scrivi di solito a quel mittente e le tue fasce libere (solo
+  orari, mai i titoli degli impegni), e vengono saltate se serve una tua
+  decisione. Quando rispondi, label "To Reply" e bozza inutilizzata spariscono;
+  i thread fermi da più di 2 giorni finiscono nel recap del mattino, insieme a
+  sovrapposizioni in agenda e tempi di viaggio.
 - **Whitelist contatti.** Solo i chiamanti presenti nei tuoi Google Contacts
   raggiungono l'agente; i numeri sconosciuti ricevono un cortese "non
   disponibile" e vengono riagganciati. L'agente sa già chi sta chiamando

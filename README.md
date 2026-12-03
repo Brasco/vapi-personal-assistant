@@ -28,7 +28,12 @@ morning recap of agenda and email.
   that need a reply and draft replies to the standardizable ones. You get an
   email + push only when a run has prepared drafts, plus a morning recap
   (06:00) with today's agenda and the email that came in overnight. The 03:00
-  run stays silent and rolls into the morning recap.
+  run stays silent and rolls into the morning recap. Read-but-unanswered email
+  counts too. Drafts see the whole thread, how you usually write to that
+  sender and your free slots (times only, never event titles), and are skipped
+  when the reply needs your decision. Once you reply, the "To Reply" label and
+  any unused draft go away; threads waiting more than 2 days show up in the
+  morning recap, together with overlapping events and travel times.
 - **Contact whitelist.** Only callers in your Google Contacts reach the agent;
   unknown numbers get a polite "not available" and are hung up. The agent
   already knows who is calling (name from your contacts) and asks for neither
