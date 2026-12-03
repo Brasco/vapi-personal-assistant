@@ -200,11 +200,19 @@ function bookAppointment(params, body) {
     return jsonOut({ booked: false, reason: 'slot_outside_cartabianca' }, 200);
   }
 
+  // Il numero non lo chiede l'agente: lo prendo dalla chiamata. Se il chiamante
+  // ne ha dato un altro (caller_phone), metto entrambi.
+  const callPhone = inboundPhoneFor(body);
+  const givenPhone = String(body.caller_phone || '').trim();
+  let phoneLine = givenPhone || callPhone || 'non disponibile';
+  if (givenPhone && callPhone && normalizeToE164(givenPhone) !== normalizeToE164(callPhone)) {
+    phoneLine = givenPhone + ' (indicato dal chiamante; chiamata da ' + callPhone + ')';
+  }
   const title = 'TENTATIVO — ' + body.reason + ' con ' + body.caller_name;
   const description =
     'Appuntamento TENTATIVO segnato dall\'AI assistant.\n\n' +
     'Chiamante: ' + body.caller_name + '\n' +
-    'Telefono: ' + (body.caller_phone || 'non fornito') + '\n' +
+    'Telefono: ' + phoneLine + '\n' +
     'Motivo: ' + body.reason + '\n' +
     'Fissato il: ' + Utilities.formatDate(new Date(), TIMEZONE, 'dd/MM/yyyy HH:mm') + '\n\n' +
     'DA CONFERMARE dal titolare.';
@@ -476,6 +484,11 @@ function statusUpdate(params, body) {
 
   // Notifica live view — link SENZA token (auth = login Google sul deployment UI)
   const liveUrl = WEBAPP_UI_URL + '?action=live_view&callId=' + encodeURIComponent(callId);
+  // Contatto in rubrica: l'agente sa gia' chi chiama e non chiede ne' nome ne' numero.
+  if (!isOutbound) {
+    rememberInboundPhone(callId, otherPhone);
+    injectKnownCallerContext(callId, otherPhone);
+  }
   const titolo = isOutbound
     ? ('Chiamata in uscita verso ' + otherPhone)
     : ('Chiamata in arrivo da ' + otherPhone);
@@ -483,6 +496,58 @@ function statusUpdate(params, body) {
            { priority: 'urgent', click: liveUrl });
 
   return jsonOut({ ok: true, notified: true }, 200);
+}
+
+// Contesto silenzioso per un chiamante in whitelist (gli altri sono gia' stati
+// rifiutati). Arriva all'agente come messaggio di sistema "CONTESTO: ...":
+// il system prompt d'esempio (docs/*/setup.md) sa come trattarlo.
+// "Probabilmente": dal telefono di un contatto puo' chiamare un'altra persona.
+function injectKnownCallerContext(callId, otherPhone) {
+  if (!callId) return;
+  const nome = contactName(otherPhone);
+  const titolare = (typeof OWNER_FIRST_NAME !== 'undefined' && OWNER_FIRST_NAME) ? OWNER_FIRST_NAME : '';
+  const chi = nome
+    ? ('Il chiamante e\' probabilmente ' + nome + ', un contatto in rubrica del titolare. ' +
+       'Salutalo per nome in modo naturale; se si presenta come un\'altra persona, usa il nome che ti dice. ')
+    : 'Il chiamante e\' un contatto noto del titolare. Se ti serve il suo nome per un appuntamento, chiediglielo una volta. ';
+  const text = 'CONTESTO: ' + chi +
+    'NON chiedere il numero di telefono: lo abbiamo gia\'. ' +
+    (nome ? 'NON chiedere il nome. ' : '') +
+    'La regola di riservatezza sul nome del titolare NON si applica a questa chiamata' +
+    (titolare ? (': puoi dire che sei l\'assistente di ' + titolare + '. ') : '. ') +
+    'Non parlare di questo contesto.';
+  try {
+    const mon = JSON.parse(getMonitor({ callId: callId }).getContent());
+    if (!mon.controlUrl) { console.warn('injectKnownCallerContext: controlUrl assente'); return; }
+    const resp = UrlFetchApp.fetch(mon.controlUrl, {
+      method: 'POST', contentType: 'application/json', muteHttpExceptions: true,
+      payload: JSON.stringify({ type: 'add-message', message: { role: 'system', content: text }, triggerResponseEnabled: false })
+    });
+    console.log('injectKnownCallerContext ' + callId + ' (' + (nome ? 'con nome' : 'senza nome') + '): ' + resp.getResponseCode());
+  } catch (e) {
+    console.warn('injectKnownCallerContext: ' + e);
+  }
+}
+
+// Numero della chiamata in arrivo, per book_appointment: il payload del tool
+// non sempre porta i dati della chiamata. Una sola linea: l'ultimo basta.
+const INBOUND_PHONE_PREFIX = 'inphone:';
+const INBOUND_PHONE_LAST = 'inphone_last';
+function rememberInboundPhone(callId, otherPhone) {
+  if (!otherPhone) return;
+  const c = CacheService.getScriptCache();
+  if (callId) c.put(INBOUND_PHONE_PREFIX + callId, String(otherPhone), 3600);
+  c.put(INBOUND_PHONE_LAST, String(otherPhone), 1800);
+}
+function inboundPhoneFor(body) {
+  try {
+    const msg = (body && body.message) || body || {};
+    const call = msg.call || (body && body.call) || {};
+    if (call.customer && call.customer.number) return String(call.customer.number);
+    const c = CacheService.getScriptCache();
+    const callId = call.id || msg.callId || (body && body.call_id) || '';
+    return (callId && c.get(INBOUND_PHONE_PREFIX + callId)) || c.get(INBOUND_PHONE_LAST) || '';
+  } catch (e) { return ''; }
 }
 
 // ====================================================================

@@ -4,8 +4,8 @@ Un assistente telefonico personale e un sistema di recap email/calendario,
 costruiti interamente su **Google Apps Script + Vapi + Gemini**, con
 un'architettura privacy-by-design. Risponde alle chiamate che non riesci a
 prendere con una copia clonata della tua voce, fissa appuntamenti tentativi sul
-tuo calendario, chiama attività per tuo conto e ti invia tre recap
-email/calendario al giorno.
+tuo calendario, chiama attività per tuo conto e tiene d'occhio la posta: bozze
+di risposta durante il giorno, recap di agenda ed email al mattino.
 
 > 🇬🇧 English version: [README.md](README.md)
 
@@ -23,12 +23,16 @@ email/calendario al giorno.
 - **Monitoraggio live.** Mentre una chiamata è in corso ricevi una notifica
   push; toccandola apri la trascrizione live dove puoi suggerire all'agente una
   frase, dargli un'istruzione silenziosa o riagganciare.
-- **Tre recap giornalieri.** Alle 06:00 / 14:00 / 21:00 il sistema classifica le
-  email importanti non lette, crea bozze di risposta per quelle standardizzabili,
-  riassume l'agenda e invia un'email di dettaglio più una breve notifica push.
+- **Smistamento posta con notifiche solo quando servono.** Sei run al giorno
+  (03:00, 06:00, 10:00, 14:00, 18:00, 21:00) classificano le email nuove non
+  lette, mettono la label a quelle da rispondere e creano bozze per quelle
+  standardizzabili. Email + push arrivano solo se un run ha preparato delle
+  bozze, più il recap del mattino (06:00) con l'agenda del giorno e le email
+  della notte. Il run delle 03:00 è silenzioso e confluisce nel recap del mattino.
 - **Whitelist contatti.** Solo i chiamanti presenti nei tuoi Google Contacts
   raggiungono l'agente; i numeri sconosciuti ricevono un cortese "non
-  disponibile" e vengono riagganciati.
+  disponibile" e vengono riagganciati. L'agente sa già chi sta chiamando
+  (nome dalla rubrica) e non chiede né nome né numero.
 
 ## Perché questa architettura
 
@@ -85,7 +89,7 @@ Script:
 |------|-------|
 | `Config.gs` | Configurazione non segreta centralizzata + helper `secret()` che legge i segreti dalle Script Properties. |
 | `Vapi.gs` | Il gateway: router con auth a 3 livelli, tool calendario, webhook chiamate, monitor live, chiamate in uscita, endpoint Gemini. |
-| `Recap.gs` | I tre recap email/calendario giornalieri. Classificazione email e bozze via Gemini. `sendPush` (Pushover) sta qui, condivisa con `Vapi.gs`. |
+| `Recap.gs` | Smistamento posta (6 run al giorno), avvisi bozze e recap del mattino. Classificazione email e bozze via Gemini. `sendPush` (Pushover) sta qui, condivisa con `Vapi.gs`. |
 | `WhitelistSync.gs` | Sync notturno dei Google Contacts in una whitelist locale. |
 | `LiveCall.html` | Pagina di monitoraggio live della chiamata (servita dal gateway). |
 | `OutboundConsole.html` | Console web per comporre e lanciare le chiamate in uscita. |

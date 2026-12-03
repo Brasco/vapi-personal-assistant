@@ -12,6 +12,8 @@
 
 const TIMEZONE = 'Europe/Rome';
 const OWNER_EMAIL = 'youremail@example.com';   // auth delle pagine + destinatario recap/notifiche
+// Nome con cui l'agente puo' nominarti ai contatti in rubrica (vuoto = "il titolare").
+const OWNER_FIRST_NAME = '';
 
 // Calendario / appuntamenti
 const CALENDAR_ID = 'primary';

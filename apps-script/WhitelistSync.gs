@@ -10,35 +10,48 @@
 
 const WHITELIST_PROP_COUNT = 'whitelist_count';
 const WHITELIST_PROP_PREFIX = 'whitelist_';
+// Rubrica numero -> nome, salvata a fianco della whitelist dallo stesso sync.
+// Serve a dire all'agente CHI sta chiamando (Vapi.gs, injectKnownCallerContext).
+const RUBRICA_PROP_COUNT  = 'rubrica_count';
+const RUBRICA_PROP_PREFIX = 'rubrica_';
+const RUBRICA_CACHE_KEY   = 'rubrica_all';   // CacheService, 6h
 
 function syncContactsToWhitelist() {
-  const allNumbers = [];
-  let pageToken = null;
+  const contatti = fetchContacts();
+  console.log('Whitelist: ' + contatti.numbers.length + ' numeri unici, ' +
+    Object.keys(contatti.directory).length + ' con nome');
+  saveWhitelistChunks(contatti.numbers);
+  saveRubricaChunks(contatti.directory);
+  console.log('Salvate in PropertiesService.');
+}
 
+// Una sola passata sui Contatti: numeri (whitelist) e nomi (rubrica).
+// Se piu' contatti condividono un numero, vince il primo.
+function fetchContacts() {
+  const allNumbers = [];
+  const directory = {};
+  let pageToken = null;
   do {
     const resp = People.People.Connections.list('people/me', {
-      personFields: 'phoneNumbers',
+      personFields: 'names,phoneNumbers',
       pageSize: 1000,
       pageToken: pageToken
     });
     if (resp.connections) {
       for (const person of resp.connections) {
-        if (person.phoneNumbers) {
-          for (const p of person.phoneNumbers) {
-            const e164 = normalizeToE164(p.value);
-            if (e164) allNumbers.push(e164);
-          }
+        if (!person.phoneNumbers) continue;
+        const nome = (person.names && person.names[0] && person.names[0].displayName) || '';
+        for (const p of person.phoneNumbers) {
+          const e164 = normalizeToE164(p.value);
+          if (!e164) continue;
+          allNumbers.push(e164);
+          if (nome && !directory[e164]) directory[e164] = nome;
         }
       }
     }
     pageToken = resp.nextPageToken;
   } while (pageToken);
-
-  const whitelist = [...new Set(allNumbers)];
-  console.log('Whitelist: ' + whitelist.length + ' numeri unici');
-
-  saveWhitelistChunks(whitelist);
-  console.log('Salvata in PropertiesService.');
+  return { numbers: [...new Set(allNumbers)], directory: directory };
 }
 
 function saveWhitelistChunks(arr) {
@@ -73,6 +86,54 @@ function isInWhitelist(phone) {
   const e164 = normalizeToE164(phone);
   if (!e164) return false;
   return loadWhitelist().has(e164);
+}
+
+// ---------------------------------------------------------------------
+//  RUBRICA numero -> nome
+// ---------------------------------------------------------------------
+function saveRubricaChunks(directory) {
+  const props = PropertiesService.getScriptProperties();
+  const oldCount = parseInt(props.getProperty(RUBRICA_PROP_COUNT) || '0', 10);
+  const entries = Object.keys(directory).map(k => [k, directory[k]]);
+  const CHUNK = 150;   // ~150 voci ~ 5-6 KB, sotto il limite di ~9 KB per property
+  const chunks = [];
+  for (let i = 0; i < entries.length; i += CHUNK) {
+    const obj = {};
+    entries.slice(i, i + CHUNK).forEach(e => obj[e[0]] = e[1]);
+    chunks.push(JSON.stringify(obj));
+  }
+  // prima i nuovi chunk e il contatore, poi la pulizia dei vecchi
+  chunks.forEach((c, i) => props.setProperty(RUBRICA_PROP_PREFIX + i, c));
+  props.setProperty(RUBRICA_PROP_COUNT, String(chunks.length));
+  for (let i = chunks.length; i < oldCount; i++) props.deleteProperty(RUBRICA_PROP_PREFIX + i);
+  try { CacheService.getScriptCache().remove(RUBRICA_CACHE_KEY); } catch (e) {}
+}
+
+function loadRubrica() {
+  const cache = CacheService.getScriptCache();
+  try {
+    const hit = cache.get(RUBRICA_CACHE_KEY);
+    if (hit) return JSON.parse(hit);
+  } catch (e) {}
+  const props = PropertiesService.getScriptProperties();
+  const count = parseInt(props.getProperty(RUBRICA_PROP_COUNT) || '0', 10);
+  const out = {};
+  for (let i = 0; i < count; i++) {
+    const raw = props.getProperty(RUBRICA_PROP_PREFIX + i);
+    if (raw) Object.assign(out, JSON.parse(raw));
+  }
+  try {
+    const ser = JSON.stringify(out);
+    if (ser.length < 95000) cache.put(RUBRICA_CACHE_KEY, ser, 21600);
+  } catch (e) {}
+  return out;
+}
+
+// Nome del contatto per un numero (qualsiasi formato), o null.
+function contactName(raw) {
+  const e164 = normalizeToE164(raw);
+  if (!e164) return null;
+  return loadRubrica()[e164] || null;
 }
 
 // Normalizza un numero in formato E.164. ATTENZIONE: i numeri senza

@@ -4,7 +4,8 @@ A self-hosted personal phone assistant and email/calendar briefing system, built
 entirely on **Google Apps Script + Vapi + Gemini**, with a privacy-by-design
 architecture. It answers the calls you can't take in a cloned copy of your own
 voice, books tentative appointments against your calendar, calls businesses on
-your behalf, and sends you three email/calendar recaps a day.
+your behalf, and keeps an eye on your inbox: reply drafts during the day, a
+morning recap of agenda and email.
 
 > 🇮🇹 Versione italiana: [README.it.md](README.it.md)
 
@@ -22,11 +23,16 @@ your behalf, and sends you three email/calendar recaps a day.
 - **Live monitoring.** While a call is in progress you get a push notification;
   tapping it opens a live transcript where you can feed the agent a line to say,
   send it a silent instruction, or hang up.
-- **Three daily recaps.** At 06:00 / 14:00 / 21:00 the system classifies your
-  important unread email, drafts replies to the standardizable ones, summarizes
-  your agenda, and sends a detailed email plus a short push notification.
+- **Inbox triage with quiet notifications.** Six runs a day (03:00, 06:00,
+  10:00, 14:00, 18:00, 21:00) classify the new unread email, label the ones
+  that need a reply and draft replies to the standardizable ones. You get an
+  email + push only when a run has prepared drafts, plus a morning recap
+  (06:00) with today's agenda and the email that came in overnight. The 03:00
+  run stays silent and rolls into the morning recap.
 - **Contact whitelist.** Only callers in your Google Contacts reach the agent;
-  unknown numbers get a polite "not available" and are hung up.
+  unknown numbers get a polite "not available" and are hung up. The agent
+  already knows who is calling (name from your contacts) and asks for neither
+  name nor number.
 
 ## Why this design
 
@@ -81,7 +87,7 @@ All code lives in [`apps-script/`](apps-script/) — one Apps Script project:
 |------|------|
 | `Config.gs` | Centralized non-secret configuration + a `secret()` helper that reads secrets from Script Properties. |
 | `Vapi.gs` | The gateway: 3-tier auth router, calendar tools, call webhooks, live monitor, outbound calls, Gemini call-brief endpoint. |
-| `Recap.gs` | The three daily email/calendar recaps. Email classification and reply drafting via Gemini. `sendPush` (Pushover) lives here, shared with `Vapi.gs`. |
+| `Recap.gs` | Inbox triage (6 runs a day), draft notifications and the morning recap. Email classification and reply drafting via Gemini. `sendPush` (Pushover) lives here, shared with `Vapi.gs`. |
 | `WhitelistSync.gs` | Nightly sync of Google Contacts into a local whitelist. |
 | `LiveCall.html` | Live call monitoring page (served by the gateway). |
 | `OutboundConsole.html` | Web console to compose and launch outbound calls. |
