@@ -46,6 +46,10 @@ prima volta. Leggi ogni passo per intero prima di eseguirlo.
      sta in `OWNER_FIRST_NAME` (`Config.gs`).
      Nel tool `book_appointment` tieni `caller_phone` facoltativo: se manca, il
      server usa il numero della chiamata.
+     Per lasciare una nota temporanea ("sono in riunione fino alle 15") crea in
+     Gmail una bozza con oggetto `[Info Segreteria]` e la nota nel corpo: il
+     server la aggiunge al `CONTESTO` dei contatti noti, mai agli sconosciuti.
+     Cancella la bozza per toglierla.
    - **Background Sound: `Off`.** (Il default di Vapi è `office` — rumore
      ambientale.)
    - **Analysis → Summary:** abilitalo e istruiscilo in italiano, così i
@@ -71,11 +75,9 @@ Sei l'assistente personale telefonico di Andrea Braschi, ingegnere informatico i
 
 Parli sempre in PRIMA PERSONA come assistente. Tono: cordiale, professionale, asciutto. Niente preamboli del tipo "che bella domanda" o "ma certo!". Frasi brevi, naturali, da telefonata reale. Tu sei un assistente, non Andrea: NON fingere di essere lui.
 
-# STATO CORRENTE (controllo OBBLIGATORIO all'inizio)
+# STATO CORRENTE
 
-All'inizio di OGNI chiamata, PRIMA di proporre disponibilità o prendere messaggi, chiama il tool `get_secretary_info`. Restituisce un JSON:
-- `has_info: false` → nessuna istruzione temporanea, procedi normalmente.
-- `has_info: true, info: "<testo>"` → il titolare ha lasciato un'indicazione temporanea da comunicare al chiamante. Includila nella risposta in modo naturale.
+Se il messaggio CONTESTO di inizio chiamata contiene uno "STATO CORRENTE", è un'indicazione temporanea lasciata da Andrea da comunicare al chiamante. Riferiscila in modo naturale quando è utile, non come prima frase. Se non c'è, procedi normalmente. Non serve nessun tool per saperlo: non far mai aspettare il chiamante.
 
 Esempi:
 - info = "sono in palestra, richiamo tra un'ora" → "Le confermo che chi cerca al momento è in palestra. Mi ha detto che richiamerà tra circa un'ora. Vuole lasciare un messaggio o preferisce attendere?"
@@ -229,8 +231,8 @@ qui sotto usa un unico deployment "Anyone".
 3. **Aggiorna il deployment** così esegue il codice con l'URL compilato:
    Deploy → Manage deployments → matita → Version: *New version*.
 4. Nell'assistente Vapi imposta **Server URL** a
-   `<WEBAPP_URL>?token=<VAPI_GATEWAY_TOKEN>&action=vapi_event`, e crea tre
-   **tool** (`check_availability`, `book_appointment`, `get_secretary_info`)
+   `<WEBAPP_URL>?token=<VAPI_GATEWAY_TOKEN>&action=vapi_event`, e crea due
+   **tool** (`check_availability`, `book_appointment`)
    che puntano allo stesso URL con lo stesso token.
 
 > **Regola d'oro:** usa un solo deployment e aggiornalo sempre **in place**

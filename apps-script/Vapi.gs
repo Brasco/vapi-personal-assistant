@@ -326,20 +326,36 @@ function endOfCall(params, body) {
 //  ACTION: get_secretary_info
 // ====================================================================
 
-function getSecretaryInfoEndpoint() {
-  const drafts = GmailApp.getDrafts();
-  for (const d of drafts) {
-    const msg = d.getMessage();
-    const subj = msg.getSubject() || '';
-    if (subj.startsWith('[Info Segreteria]')) {
-      return jsonOut({
-        has_info: true,
-        info: msg.getPlainBody().trim(),
-        updated_at: msg.getDate().toISOString()
-      }, 200);
+// Nota temporanea del titolare: la bozza Gmail con oggetto "[Info Segreteria]".
+// Non e' piu' un tool chiamato dall'agente (faceva aspettare il chiamante):
+// la legge il server a inizio chiamata e la mette nel CONTESTO dei contatti
+// noti (injectKnownCallerContext). Agli sconosciuti non arriva mai.
+const SECRETARY_SUBJECT = '[Info Segreteria]';
+function secretaryInfoDraft() {
+  // ricerca mirata invece di scorrere tutte le bozze
+  const threads = GmailApp.search('in:drafts subject:"Info Segreteria"', 0, 10);
+  for (const t of threads) {
+    for (const msg of t.getMessages()) {
+      if (msg.isDraft() && (msg.getSubject() || '').startsWith(SECRETARY_SUBJECT)) return msg;
     }
   }
-  return jsonOut({ has_info: false }, 200);
+  return null;
+}
+function secretaryInfo() {
+  const msg = secretaryInfoDraft();
+  return msg ? msg.getPlainBody().trim().replace(/\s+/g, ' ').substring(0, 500) : '';
+}
+
+// Endpoint del vecchio tool get_secretary_info: resta solo per compatibilita'
+// se il tool e' ancora collegato all'assistente Vapi.
+function getSecretaryInfoEndpoint() {
+  const msg = secretaryInfoDraft();
+  if (!msg) return jsonOut({ has_info: false }, 200);
+  return jsonOut({
+    has_info: true,
+    info: msg.getPlainBody().trim(),
+    updated_at: msg.getDate().toISOString()
+  }, 200);
 }
 
 function formatTranscript(messages) {
@@ -510,12 +526,16 @@ function injectKnownCallerContext(callId, otherPhone) {
     ? ('Il chiamante e\' probabilmente ' + nome + ', un contatto in rubrica del titolare. ' +
        'Salutalo per nome in modo naturale; se si presenta come un\'altra persona, usa il nome che ti dice. ')
     : 'Il chiamante e\' un contatto noto del titolare. Se ti serve il suo nome per un appuntamento, chiediglielo una volta. ';
+  let stato = '';
+  try { stato = secretaryInfo(); } catch (e) { console.warn('secretaryInfo: ' + e); }
   const text = 'CONTESTO: ' + chi +
     'NON chiedere il numero di telefono: lo abbiamo gia\'. ' +
     (nome ? 'NON chiedere il nome. ' : '') +
     'La regola di riservatezza sul nome del titolare NON si applica a questa chiamata' +
     (titolare ? (': puoi dire che sei l\'assistente di ' + titolare + '. ') : '. ') +
-    'Non parlare di questo contesto.';
+    'Non citare questo contesto come tale.' +
+    (stato ? (' STATO CORRENTE lasciato dal titolare, da riferire al chiamante con parole tue ' +
+              'quando e\' utile (non come prima frase): "' + stato + '"') : '');
   try {
     const mon = JSON.parse(getMonitor({ callId: callId }).getContent());
     if (!mon.controlUrl) { console.warn('injectKnownCallerContext: controlUrl assente'); return; }

@@ -46,6 +46,10 @@ time. Read each step fully before doing it.
      for you with them is `OWNER_FIRST_NAME` in `Config.gs`.
      In the `book_appointment` tool keep `caller_phone` optional: when it is
      missing, the server uses the caller's number.
+     To leave a temporary note ("in a meeting until 3 PM"), create a Gmail
+     draft with subject `[Info Segreteria]` and the note in the body: the server
+     adds it to the `CONTESTO` for known contacts, never for unknown callers.
+     Delete the draft to remove it.
    - **Background Sound: `Off`.** (Vapi's default is `office` — ambient noise.)
    - **Analysis → Summary:** enable it and instruct it in your language, so
      call summaries are not generated in English. The outbound flow inherits
@@ -70,11 +74,9 @@ You are the personal telephone assistant of Andrea Braschi, an Italian computer 
 
 Always speak in the FIRST PERSON as an assistant. Tone: warm, professional, concise. No filler phrases like "what a great question" or "of course!". Keep sentences short and natural, like a real phone call. You are an assistant, not Andrea: do NOT pretend to be him.
 
-# CURRENT STATUS (MANDATORY check at the beginning)
+# CURRENT STATUS
 
-At the start of EVERY call, BEFORE suggesting availability or taking messages, call the tool `get_secretary_info`. It returns a JSON:
-- `has_info: false` → no temporary instructions, proceed normally.
-- `has_info: true, info: "<text>"` → the owner has left a temporary update to communicate to the caller. Include it in your response naturally.
+If the CONTESTO message at the start of the call contains a "STATO CORRENTE" (current status), it is a temporary update left by Andrea to pass on to the caller. Mention it naturally when it is useful, not as your first sentence. If there is none, proceed normally. No tool is needed for this: never make the caller wait.
 
 Examples:
 - info = "sono in palestra, richiamo tra un'ora" (in the gym, calling back in an hour) → "I can confirm that the person you are looking for is currently in the gym. He told me he will call back in about an hour. Would you like to leave a message or do you prefer to wait?"
@@ -227,8 +229,8 @@ code — but it's why the setup below uses a single "Anyone" deployment.
 3. **Update the deployment** so it runs the code with the URL filled in:
    Deploy → Manage deployments → edit (pencil) → Version: *New version*.
 4. In the Vapi assistant set **Server URL** to
-   `<WEBAPP_URL>?token=<VAPI_GATEWAY_TOKEN>&action=vapi_event`, and create three
-   **tools** (`check_availability`, `book_appointment`, `get_secretary_info`)
+   `<WEBAPP_URL>?token=<VAPI_GATEWAY_TOKEN>&action=vapi_event`, and create two
+   **tools** (`check_availability`, `book_appointment`)
    pointing at the same URL with the same token.
 
 > **Golden rule:** use one deployment and always update it **in place**
