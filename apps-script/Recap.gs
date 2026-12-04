@@ -609,7 +609,9 @@ function sendMorningRecap(items, events, pending, classifyFailed) {
 
   const summary = morningSummary(items, events, overlaps.length, travel, pending.length);
   lines.push('## In sintesi', summary);
-  lines.push('', '=> ' + recapDashboardUrl() + ' | Gestisci i thread "To Reply"');
+  if (pending.length > 0 || items.some(i => i.needsReply)) {
+    lines.push('', '=> ' + recapDashboardUrl() + ' | Gestisci i thread "To Reply"');
+  }
 
   _sendRecapMail('Recap mattina — ' + formatDateIT(new Date()), lines.join('\n'));
   const click = drafts.length ? ['https://mail.google.com/mail/u/0/#drafts', 'Apri le bozze']
