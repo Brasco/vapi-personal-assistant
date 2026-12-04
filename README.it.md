@@ -33,8 +33,11 @@ di risposta durante il giorno, recap di agenda ed email al mattino.
   intero, come scrivi di solito a quel mittente e le tue fasce libere (solo
   orari, mai i titoli degli impegni), e vengono saltate se serve una tua
   decisione. Quando rispondi, label "To Reply" e bozza inutilizzata spariscono;
-  i thread fermi da più di 2 giorni finiscono nel recap del mattino, insieme a
-  sovrapposizioni in agenda e tempi di viaggio.
+  i thread fermi da 2 a 14 giorni finiscono nel recap del mattino, insieme a
+  sovrapposizioni in agenda e tempi di viaggio. Una piccola pagina riservata
+  al titolare (`?action=recap_dashboard`, linkata dal recap) elenca i thread
+  "To Reply": li segni come fatti se hai risposto altrove, o ignori un
+  mittente e lo smistamento non lo considera più.
 - **Whitelist contatti.** Solo i chiamanti presenti nei tuoi Google Contacts
   raggiungono l'agente; i numeri sconosciuti ricevono un cortese "non
   disponibile" e vengono riagganciati. L'agente sa già chi sta chiamando
@@ -99,6 +102,7 @@ Script:
 | `WhitelistSync.gs` | Sync notturno dei Google Contacts in una whitelist locale. |
 | `LiveCall.html` | Pagina di monitoraggio live della chiamata (servita dal gateway). |
 | `OutboundConsole.html` | Console web per comporre e lanciare le chiamate in uscita. |
+| `RecapDashboard.gs` + `RecapDashboardPage.html` | Pagina riservata al titolare per chiudere a mano i thread "To Reply" e gestire i mittenti ignorati. |
 | `McpServer.gs` | Server MCP (ospitato sullo stesso Apps Script) che espone le chiamate in uscita ad agenti AI esterni. |
 
 ## Accesso per agenti (MCP)

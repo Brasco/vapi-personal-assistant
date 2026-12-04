@@ -32,8 +32,11 @@ morning recap of agenda and email.
   counts too. Drafts see the whole thread, how you usually write to that
   sender and your free slots (times only, never event titles), and are skipped
   when the reply needs your decision. Once you reply, the "To Reply" label and
-  any unused draft go away; threads waiting more than 2 days show up in the
-  morning recap, together with overlapping events and travel times.
+  any unused draft go away; threads waiting 2 to 14 days show up in the
+  morning recap, together with overlapping events and travel times. A small
+  owner-only page (`?action=recap_dashboard`, linked from the recap) lists the
+  "To Reply" threads: mark one done when you answered elsewhere, or ignore a
+  sender so the triage skips them from then on.
 - **Contact whitelist.** Only callers in your Google Contacts reach the agent;
   unknown numbers get a polite "not available" and are hung up. The agent
   already knows who is calling (name from your contacts) and asks for neither
@@ -96,6 +99,7 @@ All code lives in [`apps-script/`](apps-script/) — one Apps Script project:
 | `WhitelistSync.gs` | Nightly sync of Google Contacts into a local whitelist. |
 | `LiveCall.html` | Live call monitoring page (served by the gateway). |
 | `OutboundConsole.html` | Web console to compose and launch outbound calls. |
+| `RecapDashboard.gs` + `RecapDashboardPage.html` | Owner-only page to close "To Reply" threads by hand and manage ignored senders. |
 | `McpServer.gs` | MCP server (hosted on the same Apps Script) exposing outbound calling to external AI agents. |
 
 ## Agent access (MCP)

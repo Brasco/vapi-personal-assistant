@@ -207,8 +207,9 @@ Concludi ogni chiamata con un breve riassunto verbale ("Allora: ho preso nota di
 
 1. Vai su [script.google.com](https://script.google.com) → nuovo progetto.
 2. Crea i file e incolla i contenuti di [`apps-script/`](../../apps-script/):
-   `Config.gs`, `Vapi.gs`, `Recap.gs`, `WhitelistSync.gs`, e i due file HTML
-   (`LiveCall`, `OutboundConsole` — aggiungili come file HTML).
+   `Config.gs`, `Vapi.gs`, `Recap.gs`, `RecapDashboard.gs`, `WhitelistSync.gs`,
+   e i file HTML (`LiveCall`, `OutboundConsole`, `RecapDashboardPage` —
+   aggiungili come file HTML).
 3. In `Config.gs` compila le costanti non segrete: `OWNER_EMAIL`, gli ID Vapi/
    ElevenLabs, `CARTABIANCA_WINDOWS`. Lascia `WEBAPP_API_URL`/`WEBAPP_UI_URL`
    per dopo il deploy (passo 5).
@@ -248,7 +249,9 @@ orario del progetto (Project Settings). Facoltativo: la Script Property
 `HOME_ADDRESS` fa dire al recap del mattino a che ora uscire per il primo
 appuntamento (`previewTravel` e `previewAvailability` mostrano cosa calcolerebbe). I
 recap usano la chiave Gemini e le credenziali Pushover già nelle Script
-Properties.
+Properties. `<WEBAPP_URL>?action=recap_dashboard` (loggato col Google del
+titolare) elenca i thread "To Reply", per chiudere quelli a cui hai risposto
+altrove o ignorare un mittente.
 
 ## 7. Numero italiano (Zadarma) + SIP trunk
 

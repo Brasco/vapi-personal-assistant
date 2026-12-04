@@ -11,6 +11,8 @@
 //  Le bozze vedono il thread, il tuo stile con quel mittente e la tua
 //  disponibilita' (solo orari, mai i titoli degli impegni). Quando rispondi
 //  a un thread "To Reply" la label sparisce e la bozza inutilizzata pure.
+//  I thread risposti altrove o da ignorare si chiudono dalla dashboard
+//  (RecapDashboard.gs, link nel recap del mattino).
 //  Configurazione: vedi Config.gs e Script Properties.
 // =====================================================================
 
@@ -28,6 +30,7 @@ const RECAP_PROP_SCHEDULE = 'RECAP_SCHEDULE_VERSION';
 const RECAP_PROP_DRAFTS = 'RECAP_DRAFTS';   // bozze create dal recap (per ripulirle)
 const RECAP_MAX_DRAFTS_TRACKED = 60;
 const RECAP_PENDING_DAYS = 2;               // "To Reply" fermi da piu' di N giorni → recap mattino
+const RECAP_PENDING_MAX_DAYS = 14;          // ...ma non oltre: i piu' vecchi si chiudono dalla dashboard
 const RECAP_TRAVEL_MODE = 'driving';        // Maps: driving | walking | bicycling | transit
 const RECAP_TRAVEL_MARGIN_MIN = 10;         // margine sui tempi di viaggio
 const RECAP_MAX_PROCESSED = 300;   // ~6KB nella property (limite 9KB)
@@ -219,8 +222,10 @@ function _saveDraftsMap(props, map) {
 // Per ogni thread con la label:
 //  - se l'ultimo messaggio e' tuo (hai risposto): tolgo la label e, se la
 //    bozza creata dal recap e' ancora li' inutilizzata, la cancello;
-//  - altrimenti, se aspetta da piu' di RECAP_PENDING_DAYS giorni, finisce
-//    nell'elenco "in sospeso" del recap del mattino.
+//  - se il mittente e' tra quelli ignorati dalla dashboard: idem;
+//  - altrimenti, se aspetta da RECAP_PENDING_DAYS a RECAP_PENDING_MAX_DAYS
+//    giorni, finisce nell'elenco "in sospeso" del recap del mattino. Oltre
+//    non lo segnalo piu': resta in Gmail e nella dashboard.
 // Le bozze scritte a mano non vengono mai toccate.
 function maintainReplyThreads(props) {
   const label = GmailApp.getUserLabelByName(REPLY_LABEL_NAME);
@@ -228,14 +233,14 @@ function maintainReplyThreads(props) {
   const ours = _loadJSONProp(props, RECAP_PROP_DRAFTS, {});
   const threads = label.getThreads(0, 100);
   const pending = [];
-  const limit = Date.now() - RECAP_PENDING_DAYS * 24 * 3600 * 1000;
+  const ignored = loadIgnoredSenders(props);
   let cleaned = 0, deleted = 0;
 
   for (const th of threads) {
     const messages = th.getMessages();
     const last = messages[messages.length - 1];
     const id = th.getId();
-    if (isFromMe(last.getFrom())) {
+    if (isFromMe(last.getFrom()) || isIgnoredSender(last.getFrom(), ignored)) {
       th.removeLabel(label);
       cleaned++;
       if (ours[id]) {
@@ -245,18 +250,19 @@ function maintainReplyThreads(props) {
       }
       continue;
     }
-    if (last.getDate().getTime() < limit) {
+    const days = Math.floor((Date.now() - last.getDate().getTime()) / (24 * 3600 * 1000));
+    if (days >= RECAP_PENDING_DAYS && days <= RECAP_PENDING_MAX_DAYS) {
       pending.push({
         threadId: id,
         from: cleanFrom(last.getFrom()).substring(0, 80),
         subject: String(last.getSubject() || '(senza oggetto)').substring(0, 120),
-        days: Math.floor((Date.now() - last.getDate().getTime()) / (24 * 3600 * 1000)),
+        days: days,
         hasDraft: !!ours[id]
       });
     }
   }
   if (cleaned) _saveDraftsMap(props, ours);
-  if (cleaned) console.log('"' + REPLY_LABEL_NAME + '": ' + cleaned + ' thread risposti ripuliti, ' + deleted + ' bozze superate cancellate.');
+  if (cleaned) console.log('"' + REPLY_LABEL_NAME + '": ' + cleaned + ' thread chiusi (risposti o mittente ignorato), ' + deleted + ' bozze superate cancellate.');
   return pending.sort((a, b) => b.days - a.days).slice(0, 10);
 }
 
@@ -291,12 +297,14 @@ function fetchCandidateEmails(cutoff) {
   const query = 'in:inbox newer_than:' + days + 'd ' +
                 '-category:promotions -category:social -category:updates -category:forums';
   const threads = GmailApp.search(query, 0, 50);
+  const ignored = loadIgnoredSenders();
   const result = [];
   for (const th of threads) {
     const messages = th.getMessages();
     const last = messages[messages.length - 1];
     if (last.getDate() < cutoff) continue;
     if (isFromMe(last.getFrom())) continue;
+    if (isIgnoredSender(last.getFrom(), ignored)) continue;
     result.push({
       threadId: th.getId(),
       messageId: last.getId(),
@@ -415,7 +423,7 @@ function stripQuoted(text) {
   const outLines = [];
   for (const line of lines) {
     if (/^\s*>/.test(line)) break;
-    if (/^(Il giorno .+ ha scritto|On .+ wrote:?|-{2,}\s*(Original Message|Messaggio originale)|Da: .+|From: .+)\s*$/i.test(line.trim())) break;
+    if (/^(Il giorno .+ ha scritto:?|On .+ wrote:?|-{2,}\s*(Original Message|Messaggio originale)|Da: .+|From: .+)\s*$/i.test(line.trim())) break;
     if (line.trim() === '--') break;
     outLines.push(line);
   }
@@ -592,7 +600,7 @@ function sendMorningRecap(items, events, pending, classifyFailed) {
   }
 
   if (pending.length > 0) {
-    lines.push('## In attesa di risposta da più di ' + RECAP_PENDING_DAYS + ' giorni (' + pending.length + ')');
+    lines.push('## In attesa di risposta (' + pending.length + ')');
     for (const p of pending) {
       lines.push('- **' + p.from + '** — ' + p.subject + ' [' + p.days + ' giorni' + (p.hasDraft ? ' · bozza pronta' : '') + ']');
     }
@@ -601,12 +609,13 @@ function sendMorningRecap(items, events, pending, classifyFailed) {
 
   const summary = morningSummary(items, events, overlaps.length, travel, pending.length);
   lines.push('## In sintesi', summary);
+  lines.push('', '=> ' + recapDashboardUrl() + ' | Gestisci i thread "To Reply"');
 
   _sendRecapMail('Recap mattina — ' + formatDateIT(new Date()), lines.join('\n'));
-  sendPush(summary + '\n\nDettagli nella mail in Inbox.', 'Recap mattina', {
-    click: drafts.length ? 'https://mail.google.com/mail/u/0/#drafts' : 'https://mail.google.com/mail/u/0/#inbox',
-    clickTitle: drafts.length ? 'Apri le bozze' : 'Apri Gmail'
-  });
+  const click = drafts.length ? ['https://mail.google.com/mail/u/0/#drafts', 'Apri le bozze']
+              : pending.length ? [recapDashboardUrl(), 'Gestisci i thread']
+              : ['https://mail.google.com/mail/u/0/#inbox', 'Apri Gmail'];
+  sendPush(summary + '\n\nDettagli nella mail in Inbox.', 'Recap mattina', { click: click[0], clickTitle: click[1] });
 }
 
 function sendDraftsNotice(items) {
@@ -622,6 +631,7 @@ function sendDraftsNotice(items) {
     lines.push('', '## Altre email importanti arrivate (' + others.length + ')');
     _pushEmailLines(lines, others);
   }
+  lines.push('', '=> ' + recapDashboardUrl() + ' | Gestisci i thread "To Reply"');
   _sendRecapMail(title + ' — ' + when, lines.join('\n'));
 
   const pushLines = drafts.slice(0, 5).map(d => '• ' + d.subject + ' → ' + d.from);
@@ -635,8 +645,12 @@ function sendDraftsNotice(items) {
 function morningSummary(items, events, overlapCount, travel, pendingCount) {
   const parts = [];
   if (events.length === 0) parts.push('agenda libera');
-  else parts.push(events.length + (events.length === 1 ? ' impegno' : ' impegni') +
-                  ' (il primo: ' + _formatEvent(events[0]).replace(/\*\*/g, '') + ')');
+  else {
+    // "il primo" e' il primo con un orario: le ricorrenze di tutto il giorno non contano.
+    const first = events.filter(ev => !ev.allDay && !ev.declined)[0];
+    parts.push(events.length + (events.length === 1 ? ' impegno' : ' impegni') +
+               (first ? ' (il primo: ' + _formatEvent(first).replace(/\*\*/g, '') + ')' : ''));
+  }
   const leave = (travel || []).map(t => t.match(/~(\d+) min da casa, parti entro le (\d\d:\d\d)/)).filter(Boolean)[0];
   if (leave) parts.push('esci entro le ' + leave[2] + ' (~' + leave[1] + ' min di viaggio)');
   if (overlapCount) parts.push(overlapCount === 1 ? '⚠ 1 sovrapposizione' : '⚠ ' + overlapCount + ' sovrapposizioni');
@@ -650,7 +664,7 @@ function morningSummary(items, events, overlapCount, travel, pendingCount) {
     if (toReply > 0) s += ' (' + toReply + ' da rispondere, ' + drafts + (drafts === 1 ? ' bozza pronta)' : ' bozze pronte)');
     parts.push(s);
   }
-  if (pendingCount) parts.push(pendingCount + (pendingCount === 1 ? ' thread aspetta' : ' thread aspettano') + ' una tua risposta da più di ' + RECAP_PENDING_DAYS + ' giorni');
+  if (pendingCount) parts.push(pendingCount + (pendingCount === 1 ? ' thread aspetta' : ' thread aspettano') + ' una tua risposta');
   const text = parts.join(', ') + '.';
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
@@ -696,6 +710,11 @@ function markdownLightToHtml(md) {
       if (line.startsWith('- ')) {
         const content = escapeHtml(line.substring(2)).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
         return '<div style="margin:2px 0 2px 16px">• ' + content + '</div>';
+      }
+      if (line.startsWith('=> ')) {   // riga link, solo testo nostro: "=> url | etichetta"
+        const m = line.substring(3).match(/^(https:\/\/\S+)\s*\|\s*(.+)$/);
+        if (m) return '<div style="margin:10px 0"><a href="' + escapeHtml(m[1]) + '" style="display:inline-block;padding:8px 14px;' +
+                      'border-radius:6px;background:#1f6f50;color:#fff;text-decoration:none">' + escapeHtml(m[2]) + '</a></div>';
       }
       if (line.trim() === '') return '<br>';
       return '<div>' + escapeHtml(line) + '</div>';

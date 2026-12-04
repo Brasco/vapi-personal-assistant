@@ -13,9 +13,10 @@
 //  AJAX   : fetch interne alle pagine -> token UI a vita breve.
 const MACHINE_ACTIONS = ['check_availability', 'book_appointment', 'get_secretary_info',
                          'end_of_call', 'status_update', 'vapi_event'];
-const PAGE_ACTIONS    = ['live_view', 'outbound_console'];
+const PAGE_ACTIONS    = ['live_view', 'outbound_console', 'recap_dashboard'];
 const AJAX_ACTIONS    = ['get_monitor', 'get_transcript', 'send_say', 'send_background',
-                         'hangup', 'gemini_chat', 'start_outbound_call'];
+                         'hangup', 'gemini_chat', 'start_outbound_call',
+                         'recap_list', 'recap_mark', 'recap_unignore'];
 // AGENT: MCP endpoint for external agents (Claude, Gemini, ...). Auth with a
 // DEDICATED, least-privilege token (AGENT_API_TOKEN), distinct from the master:
 // it enables ONLY the call tools exposed over MCP, not the Vapi webhooks nor the
@@ -96,6 +97,10 @@ function handleRequest(e, method) {
       case 'hangup':              return sendHangup(params, body);
       case 'gemini_chat':         return geminiChat(params, body);
       case 'start_outbound_call': return startOutboundCall(params, body);
+      case 'recap_dashboard':     return recapDashboardPage(params);        // thread "To Reply", vedi RecapDashboard.gs
+      case 'recap_list':          return recapListEndpoint();
+      case 'recap_mark':          return recapMarkEndpoint(params, body);
+      case 'recap_unignore':      return recapUnignoreEndpoint(params, body);
       case 'mcp':                 return handleMcp(params, body);
       default:                    return jsonOut({ error: 'unknown_action' }, 404);
     }

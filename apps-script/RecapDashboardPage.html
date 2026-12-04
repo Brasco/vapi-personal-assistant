@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html>
+<head>
+<base target="_blank">
+<meta charset="utf-8">
+<style>
+  :root { --bg:#f6f6f4; --card:#fff; --text:#1d1d1b; --muted:#6b6b66; --line:#e3e2dd;
+          --accent:#1f6f50; --warn:#a35a00; --danger:#a3312a; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#161615; --card:#21211f; --text:#eceae4; --muted:#9a9890; --line:#34332f;
+            --accent:#5fbf92; --warn:#e0a24a; --danger:#e57a72; }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text);
+         font:15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  main { max-width:760px; margin:0 auto; padding:16px; }
+  h1 { font-size:20px; margin:4px 0 2px; }
+  h2 { font-size:15px; margin:28px 0 8px; color:var(--muted); font-weight:600; }
+  .sub { color:var(--muted); font-size:13px; margin-bottom:14px; }
+  .bar { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:12px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px;
+          padding:12px 14px; margin-bottom:10px; }
+  .card.old { border-left:3px solid var(--warn); }
+  .card.busy { opacity:.5; pointer-events:none; }
+  .top { display:flex; justify-content:space-between; gap:10px; }
+  .from { font-weight:600; overflow-wrap:anywhere; }
+  .age { color:var(--muted); font-size:13px; white-space:nowrap; }
+  .subject { margin-top:2px; overflow-wrap:anywhere; }
+  .snippet { color:var(--muted); font-size:13px; margin-top:4px; overflow-wrap:anywhere; }
+  .tags { margin-top:6px; display:flex; gap:6px; flex-wrap:wrap; }
+  .tag { font-size:12px; padding:1px 7px; border-radius:99px; border:1px solid var(--line); color:var(--muted); }
+  .tag.draft { color:var(--accent); border-color:var(--accent); }
+  .actions { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
+  button, a.btn { font:inherit; font-size:14px; padding:6px 12px; border-radius:8px; cursor:pointer;
+          border:1px solid var(--line); background:transparent; color:var(--text); text-decoration:none; }
+  button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+  button.danger { color:var(--danger); border-color:var(--danger); }
+  button:disabled { opacity:.5; cursor:default; }
+  .empty { color:var(--muted); padding:20px 0; }
+  .row { display:flex; justify-content:space-between; align-items:center; gap:10px;
+         padding:8px 0; border-bottom:1px solid var(--line); overflow-wrap:anywhere; }
+  #toast { position:fixed; left:50%; bottom:20px; transform:translateX(-50%); background:var(--text);
+           color:var(--bg); padding:8px 14px; border-radius:8px; font-size:14px; display:none; max-width:90vw; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Da rispondere</h1>
+  <div class="sub" id="sub">Carico i thread…</div>
+  <div class="bar" id="bulk"></div>
+  <div id="list"></div>
+  <h2>Mittenti ignorati</h2>
+  <div id="ignored"></div>
+</main>
+<div id="toast"></div>
+<script>
+  const API = '<?= apiUrl ?>';
+  const UITOK = '<?= uiToken ?>';
+  let STALE = 14;
+  let threads = [];
+
+  const $ = id => document.getElementById(id);
+  function el(tag, cls, text) {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined) e.textContent = text;
+    return e;
+  }
+  function toast(msg) {
+    const t = $('toast'); t.textContent = msg; t.style.display = 'block';
+    clearTimeout(toast._t); toast._t = setTimeout(() => { t.style.display = 'none'; }, 3500);
+  }
+  async function call(action, payload) {
+    const res = await fetch(API + '?action=' + action, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(Object.assign({ uitok: UITOK }, payload || {}))
+    });
+    const j = await res.json();
+    if (!j.ok) throw new Error(j.error || 'errore');
+    return j;
+  }
+  function ageText(d) { return d === 0 ? 'oggi' : d === 1 ? 'ieri' : d + ' giorni fa'; }
+
+  async function load() {
+    try {
+      const j = await call('recap_list');
+      threads = j.threads; STALE = j.staleAfterDays || 14;
+      render(); renderIgnored(j.ignored || []);
+    } catch (e) {
+      $('sub').textContent = 'Non riesco a caricare i thread: ' + e.message + '. Ricarica la pagina.';
+    }
+  }
+
+  function render() {
+    const old = threads.filter(t => t.days > STALE);
+    $('sub').textContent = threads.length === 0 ? 'Niente in sospeso.' :
+      threads.length + (threads.length === 1 ? ' thread' : ' thread') + ' con la label "To Reply"' +
+      (old.length ? ', ' + old.length + ' fermi da più di ' + STALE + ' giorni (il recap non li segnala più)' : '') + '.';
+    const bulk = $('bulk'); bulk.textContent = '';
+    if (old.length) {
+      const b = el('button', 'danger', 'Segna come fatti i ' + old.length + ' più vecchi di ' + STALE + ' giorni');
+      b.onclick = () => {
+        if (!confirm('Tolgo la label "To Reply" a ' + old.length + ' thread vecchi. Procedo?')) return;
+        mark(old.map(t => t.threadId), 'done', b);
+      };
+      bulk.appendChild(b);
+    }
+    const list = $('list'); list.textContent = '';
+    if (threads.length === 0) { list.appendChild(el('div', 'empty', 'Tutto a posto.')); return; }
+    for (const t of threads) {
+      const c = el('div', 'card' + (t.days > STALE ? ' old' : '')); c.id = 't-' + t.threadId;
+      const top = el('div', 'top');
+      top.appendChild(el('div', 'from', t.from));
+      top.appendChild(el('div', 'age', ageText(t.days)));
+      c.appendChild(top);
+      c.appendChild(el('div', 'subject', t.subject));
+      if (t.snippet) c.appendChild(el('div', 'snippet', t.snippet));
+      const tags = el('div', 'tags');
+      if (t.hasDraft) tags.appendChild(el('span', 'tag draft', 'bozza pronta'));
+      if (t.messages > 1) tags.appendChild(el('span', 'tag', t.messages + ' messaggi'));
+      if (tags.childNodes.length) c.appendChild(tags);
+      const a = el('div', 'actions');
+      const open = el('a', 'btn', 'Apri in Gmail'); open.href = t.url; open.rel = 'noopener';
+      const done = el('button', 'primary', 'Fatto');
+      done.title = 'Risposto altrove o non serve: tolgo la label' + (t.hasDraft ? ' e la bozza' : '');
+      done.onclick = () => mark([t.threadId], 'done', done);
+      const ign = el('button', '', 'Ignora mittente');
+      ign.onclick = () => {
+        if (!confirm('Il recap non considererà più le email di ' + t.address + '. Procedo?')) return;
+        mark([t.threadId], 'sender', ign);
+      };
+      a.appendChild(open); a.appendChild(done); a.appendChild(ign);
+      c.appendChild(a);
+      list.appendChild(c);
+    }
+  }
+
+  async function mark(ids, mode, btn) {
+    ids.forEach(id => { const c = $('t-' + id); if (c) c.classList.add('busy'); });
+    if (btn) btn.disabled = true;
+    try {
+      const j = await call('recap_mark', { threadIds: ids, mode: mode });
+      threads = threads.filter(t => ids.indexOf(t.threadId) === -1);
+      render();
+      let msg = j.closed === 1 ? 'Thread chiuso' : j.closed + ' thread chiusi';
+      if (j.draftsDeleted) msg += ', ' + j.draftsDeleted + (j.draftsDeleted === 1 ? ' bozza cancellata' : ' bozze cancellate');
+      if (j.ignored && j.ignored.length) { msg += ', mittente ignorato'; load(); }
+      toast(msg + '.');
+    } catch (e) {
+      ids.forEach(id => { const c = $('t-' + id); if (c) c.classList.remove('busy'); });
+      if (btn) btn.disabled = false;
+      toast('Non riuscito: ' + e.message);
+    }
+  }
+
+  function renderIgnored(list) {
+    const box = $('ignored'); box.textContent = '';
+    if (!list.length) { box.appendChild(el('div', 'empty', 'Nessuno.')); return; }
+    for (const addr of list) {
+      const r = el('div', 'row');
+      r.appendChild(el('span', '', addr));
+      const b = el('button', '', 'Riattiva');
+      b.onclick = async () => {
+        b.disabled = true;
+        try { const j = await call('recap_unignore', { address: addr }); renderIgnored(j.ignored); toast(addr + ' riattivato.'); }
+        catch (e) { b.disabled = false; toast('Non riuscito: ' + e.message); }
+      };
+      r.appendChild(b); box.appendChild(r);
+    }
+  }
+
+  load();
+</script>
+</body>
+</html>
